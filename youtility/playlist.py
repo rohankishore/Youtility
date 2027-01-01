@@ -4,16 +4,18 @@ import random
 import re
 import subprocess
 
-import pytube.exceptions
+import yt_dlp
+from yt_dlp.utils import DownloadError
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QMovie
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QGroupBox, QComboBox, QFileDialog, QHBoxLayout, \
     QSpacerItem, QLabel, QListWidgetItem
-from pytube import Playlist
 from qfluentwidgets import (LineEdit,
                             CheckBox, ListWidget, TextEdit, PushButton, ComboBox)
 
-with open("resources/misc/config.json", "r") as themes_file:
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+with open(os.path.join(BASE_DIR, "resources", "misc", "config.json"), "r") as themes_file:
     _themes = json.load(themes_file)
 
 progressive = _themes["progressive"]
@@ -51,51 +53,72 @@ class DownloaderThread(QThread):
         self.loading_movie = QMovie(get_gif())
         self.loading_label.setMovie(self.loading_movie)
 
-        playlist = Playlist(self.link)
-        playlist._video_regex = re.compile(r"\"url\":\"(/watch\?v=[\w-]*)")
-        title = playlist.title
-        self.list_item = QListWidgetItem(
-            "Downloading: " + title)
+        with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'extract_flat': True}) as ydl:
+            info = ydl.extract_info(self.link, download=False)
+        title = info.get('title', 'Untitled')
+        self.list_item = QListWidgetItem("Downloading: " + title)
         self.download_list_widget.addItem(self.list_item)
 
-        choice = self.quality_menu.currentIndex()
+        entries = info.get('entries') or []
+        for entry in entries:
+            video_url = entry.get('url') or entry.get('webpage_url')
+            video_title = entry.get('title', 'Untitled')
+            if not video_url:
+                continue
 
-        for video in playlist.videos:
+            yt_opts = {
+                'quiet': True,
+                'no_warnings': True,
+                'outtmpl': os.path.join(self.save_path, '%(title)s.%(ext)s'),
+            }
+
             if not self.mp3_only:
-                self.progress_textbox.append('Downloading: {} with URL: {}'.format(video.title, video.watch_url))
+                self.progress_textbox.append(f'Downloading: {video_title} with URL: {video_url}')
                 self.progress_textbox.append("\n")
-
-                filtered_streams = video.streams.filter(type='video', progressive=False, file_extension='mp4')
-
-                selected_stream = filtered_streams.filter(resolution=self.quality).first()
-
-                selected_stream.download(output_path=self.save_path)
-
-                self.progress_textbox.append('Downloaded: {}'.format(video.title))
-
-            elif self.mp3_only:
-                self.progress_textbox.append(
-                    'Downloading: {} with URL: {}'.format((video.title + " -audio"), video.watch_url))
+                height = self.quality.rstrip('p') if self.quality else None
+                if height and height.isdigit():
+                    yt_opts['format'] = f'bestvideo[height<={height}]+bestaudio/best[height<={height}]/best'
+                else:
+                    yt_opts['format'] = 'best'
+                with yt_dlp.YoutubeDL(yt_opts) as ydl:
+                    ydl.download([video_url])
+                self.progress_textbox.append(f'Downloaded: {video_title}')
+            else:
+                self.progress_textbox.append(f'Downloading: {video_title} -audio with URL: {video_url}')
                 self.progress_textbox.append("\n")
-                filtered_streams = video.streams.filter(only_audio=True).first()
-                filtered_streams.download(output_path=self.save_path, filename=(video.title + ".mp3"))
-                self.progress_textbox.append('Downloaded: {}'.format(video.title))
-
-                if self.audio_format == "FLAC":
-                    input_file = os.path.join(self.save_path, (video.title + ".mp3")).replace("\\", "/")
-                    output_file = os.path.join(self.save_path, (video.title + ".flac")).replace("\\", "/")
-
-                    # Run the ffmpeg command to convert mp4 to flac
-                    ffmpeg_command = f'ffmpeg -i "{input_file}" "{output_file}"'
-                    try:
-                        subprocess.run(ffmpeg_command, shell=True, check=True)
-                        os.remove(input_file)
-                    except subprocess.CalledProcessError as e:
-                        print(f"Error during conversion: {e}")
-                        self.list_item.setText((title + " - Download failed during conversion"))
+                codec = self.audio_format.lower() if self.audio_format else 'mp3'
+                yt_opts['format'] = 'bestaudio/best'
+                yt_opts['postprocessors'] = [{
+                    'key': 'FFmpegExtractAudio',
+                    'preferredcodec': codec,
+                }]
+                with yt_dlp.YoutubeDL(yt_opts) as ydl:
+                    ydl.download([video_url])
+                self.progress_textbox.append(f'Downloaded: {video_title}')
 
         self.download_finished.emit()
         self.list_item.setText((title + " - Downloaded"))
+
+
+class QualityFetchThread(QThread):
+    qualities_ready = pyqtSignal(list, str)
+
+    def __init__(self, url):
+        super().__init__()
+        self.url = url
+
+    def run(self):
+        try:
+            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
+                info = ydl.extract_info(self.url, download=False)
+            title = info.get('title', 'Untitled')
+            resolutions = sorted(
+                {f"{f['height']}p" for f in info.get('formats', []) if f.get('height')},
+                key=lambda r: int(r[:-1]),
+            )
+            self.qualities_ready.emit(resolutions, title)
+        except Exception as e:
+            print(f"Error fetching qualities: {e}")
 
 
 class YoutubePlaylist(QWidget):
@@ -186,21 +209,20 @@ class YoutubePlaylist(QWidget):
             self.audio_format_choice.hide()
 
     def get_quality(self):
-        url = self.link_entry.text()
-        set_progressive = True
-        try:
-            youtube = pytube.YouTube(url)
-            if progressive == "True":
-                set_progressive = True
-            else:
-                set_progressive = False
-            streams = youtube.streams.filter(progressive=set_progressive)
-            self.quality_menu.clear()
-            for stream in streams:
-                self.quality_menu.addItem(stream.resolution)
-                self.quality_menu.setCurrentText("360p")
-        except pytube.exceptions.RegexMatchError:
-            pass
+        url = self.link_entry.text().strip()
+        if not url.startswith(('http://', 'https://')):
+            return
+        self._quality_thread = QualityFetchThread(url)
+        self._quality_thread.qualities_ready.connect(self._on_qualities_ready)
+        self._quality_thread.start()
+
+    def _on_qualities_ready(self, resolutions, title):
+        self._playlist_title = title
+        self.quality_menu.clear()
+        for res in resolutions:
+            self.quality_menu.addItem(res)
+        if "360p" in resolutions:
+            self.quality_menu.setCurrentText("360p")
 
     def download(self):
         link = self.link_entry.text()
@@ -211,12 +233,7 @@ class YoutubePlaylist(QWidget):
         else:
             mp3_only = False
 
-        title = ""
-        try:
-            yt = Playlist(link)
-            title = yt.title
-        except pytube.exceptions.RegexMatchError:
-            title = "Untitled"
+        title = getattr(self, '_playlist_title', 'Untitled')
 
         audio_format = self.audio_format_choice.currentText()
         save_path, _ = QFileDialog.getSaveFileName(self, "Save file", title)

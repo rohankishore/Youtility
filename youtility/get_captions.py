@@ -3,20 +3,44 @@ import os
 import random
 import xml.etree.ElementTree as ET
 
-import pytube.exceptions
+import yt_dlp
+from yt_dlp.utils import DownloadError
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QComboBox, QFileDialog, QHBoxLayout, \
     QSpacerItem, QListWidgetItem
-from pytube import YouTube
 from qfluentwidgets import (LineEdit,
                             StrongBodyLabel, MessageBox, ListWidget, PushButton)
 
 from consts import msgs, extension
 
-with open("resources/misc/config.json", "r") as themes_file:
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+with open(os.path.join(BASE_DIR, "resources", "misc", "config.json"), "r") as themes_file:
     _themes = json.load(themes_file)
 
 def_sub_format = _themes["def_sub_format"]
+
+
+class CaptionsFetchThread(QThread):
+    captions_ready = pyqtSignal(list)
+
+    def __init__(self, url):
+        super().__init__()
+        self.url = url
+
+    def run(self):
+        try:
+            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
+                info = ydl.extract_info(self.url, download=False)
+            captions = info.get('subtitles') or info.get('automatic_captions') or {}
+            language_names = []
+            for code, entries in captions.items():
+                name = entries[0].get('name', code) if entries else code
+                if name not in language_names:
+                    language_names.append(name)
+            self.captions_ready.emit(language_names)
+        except (DownloadError, Exception):
+            pass
 
 
 class DownloaderThread(QThread):
@@ -49,34 +73,34 @@ class DownloaderThread(QThread):
         # Ensure the directory exists, create it if it doesn't
         os.makedirs(self.save_path, exist_ok=True)
 
-        youtube_client = YouTube(self.link)
-        title = youtube_client.title
-        youtube_client.streams.filter(file_extension=extension)
+        with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
+            info = ydl.extract_info(self.link, download=False)
+        title = info.get('title', 'Untitled')
 
-        # Download and save captions if enabled
-        captions = youtube_client.captions
-        language_dict = {}
-        self.list_item = QListWidgetItem(
-            "Downloading: " + title + " :Captions")
+        self.list_item = QListWidgetItem("Downloading: " + title + " :Captions")
         self.download_list_widget.addItem(self.list_item)
-        for caption in captions:
-            language_name = caption.name.split(" - ")[0]  # Extracting the main language name
-            language_code = caption.code.split(".")[0]  # Extracting the main language code
 
-            if language_name not in language_dict:
-                language_dict[language_name] = language_code
-
+        captions = info.get('subtitles') or info.get('automatic_captions') or {}
         lang_get = self.caption_list.currentText()
-        lang = language_dict.get(lang_get)
+        lang = next(
+            (code for code, entries in captions.items()
+             if entries and entries[0].get('name', code) == lang_get),
+            lang_get,
+        )
 
-        caption_dwnld = youtube_client.captions.get_by_language_code(lang)
-
-        caption_dwnld_xml = caption_dwnld.xml_captions
-        if self.ext == "SRT":
-            caption_dwnld_xml = self.convert_xml_string_to_srt(caption_dwnld_xml)
-
-        with open(caption_file_path, 'w', encoding="utf-8") as file:
-            file.write(caption_dwnld_xml)
+        sub_format = 'srt' if self.ext == "SRT" else 'ttml/srv1/best'
+        yt_opts = {
+            'quiet': True,
+            'no_warnings': True,
+            'skip_download': True,
+            'writesubtitles': True,
+            'writeautomaticsub': True,
+            'subtitleslangs': [lang],
+            'subtitlesformat': sub_format,
+            'outtmpl': os.path.join(self.save_path, 'captions.%(ext)s'),
+        }
+        with yt_dlp.YoutubeDL(yt_opts) as ydl:
+            ydl.download([self.link])
 
         self.download_finished.emit()
         self.list_item.setText((title + " :Captions" + " - Downloaded"))
@@ -194,30 +218,19 @@ class CaptionWidget(QWidget):
                 pass
 
         else:
-            try:
-                youtube_client = YouTube(link)
-                captions = youtube_client.captions
-                language_names = []
-                language_dict = {}
+            url = link.strip()
+            if not url.startswith(('http://', 'https://')):
+                return
+            self._captions_thread = CaptionsFetchThread(url)
+            self._captions_thread.captions_ready.connect(self._on_captions_ready)
+            self._captions_thread.start()
 
-                for caption in captions:
-                    language_name = caption.name.split(" - ")[0]  # Extracting the main language name
-                    language_code = caption.code.split(".")[0]  # Extracting the main language code
-
-                    if language_name not in language_dict:
-                        language_dict[language_name] = language_code
-
-                    if language_name not in language_names:
-                        language_names.append(language_name)
-
-                self.caption_label = StrongBodyLabel('Caption Language', self)
-                self.captions_layout.addWidget(self.caption_label)
-                self.caption_list = QComboBox()
-                self.caption_list.addItems(language_names)
-                self.captions_layout.addWidget(self.caption_list)
-
-            except pytube.exceptions.RegexMatchError:
-                pass
+    def _on_captions_ready(self, language_names):
+        self.caption_label = StrongBodyLabel('Caption Language', self)
+        self.captions_layout.addWidget(self.caption_label)
+        self.caption_list = QComboBox()
+        self.caption_list.addItems(language_names)
+        self.captions_layout.addWidget(self.caption_list)
 
     def download(self):
 
@@ -226,9 +239,10 @@ class CaptionWidget(QWidget):
 
         title = ""
         try:
-            yt = YouTube(link)
-            title = yt.title
-        except pytube.exceptions.RegexMatchError:
+            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
+                info = ydl.extract_info(link, download=False)
+            title = info.get('title', 'Untitled')
+        except (DownloadError, Exception):
             title = "Untitled"
 
         # Open file dialog to get save path

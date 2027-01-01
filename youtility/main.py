@@ -1,5 +1,6 @@
 # coding:utf-8
 import json
+import os
 import sys
 
 # import qdarktheme
@@ -20,7 +21,9 @@ from downloader import YoutubeVideo
 
 APP_NAME = "Youtility"
 
-with open("resources/misc/config.json", "r") as themes_file:
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+with open(os.path.join(BASE_DIR, "resources", "misc", "config.json"), "r") as themes_file:
     _themes = json.load(themes_file)
 
 theme_color = _themes["theme"]
@@ -166,7 +169,7 @@ class Window(FramelessWindow):
 
     def setQss(self):
         color = 'dark' if isDarkTheme() else 'light'
-        with open(f'resources/{color}/demo.qss', encoding='utf-8') as f:
+        with open(os.path.join(BASE_DIR, "resources", color, "demo.qss"), encoding='utf-8') as f:
             self.setStyleSheet(f.read())
 
     def switchTo(self, widget):
@@ -194,9 +197,9 @@ class Window(FramelessWindow):
 
 
 if __name__ == '__main__':
-    app = QApplication(sys.argv)
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    app = QApplication(sys.argv)
 
     #qdarktheme.enable_hi_dpi()
     w = Window()
