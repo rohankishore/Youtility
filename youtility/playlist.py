@@ -101,7 +101,7 @@ class DownloaderThread(QThread):
 
 
 class QualityFetchThread(QThread):
-    qualities_ready = pyqtSignal(list)
+    qualities_ready = pyqtSignal(list, str)
 
     def __init__(self, url):
         super().__init__()
@@ -111,13 +111,14 @@ class QualityFetchThread(QThread):
         try:
             with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
                 info = ydl.extract_info(self.url, download=False)
+            title = info.get('title', 'Untitled')
             resolutions = sorted(
                 {f"{f['height']}p" for f in info.get('formats', []) if f.get('height')},
                 key=lambda r: int(r[:-1]),
             )
-            self.qualities_ready.emit(resolutions)
-        except (DownloadError, Exception):
-            pass
+            self.qualities_ready.emit(resolutions, title)
+        except Exception as e:
+            print(f"Error fetching qualities: {e}")
 
 
 class YoutubePlaylist(QWidget):
@@ -215,7 +216,8 @@ class YoutubePlaylist(QWidget):
         self._quality_thread.qualities_ready.connect(self._on_qualities_ready)
         self._quality_thread.start()
 
-    def _on_qualities_ready(self, resolutions):
+    def _on_qualities_ready(self, resolutions, title):
+        self._playlist_title = title
         self.quality_menu.clear()
         for res in resolutions:
             self.quality_menu.addItem(res)
@@ -231,13 +233,7 @@ class YoutubePlaylist(QWidget):
         else:
             mp3_only = False
 
-        title = ""
-        try:
-            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'extract_flat': True}) as ydl:
-                info = ydl.extract_info(link, download=False)
-            title = info.get('title', 'Untitled')
-        except (DownloadError, Exception):
-            title = "Untitled"
+        title = getattr(self, '_playlist_title', 'Untitled')
 
         audio_format = self.audio_format_choice.currentText()
         save_path, _ = QFileDialog.getSaveFileName(self, "Save file", title)
