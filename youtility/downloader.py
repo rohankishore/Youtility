@@ -49,7 +49,7 @@ class DownloaderThread(QThread):
 
     def run(self):
         self.loading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
+        with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'noplaylist': True}) as ydl:
             info = ydl.extract_info(self.link, download=False)
         title = info.get('title', 'Untitled')
         self.list_item = QListWidgetItem("Downloading: " + title)
@@ -58,6 +58,7 @@ class DownloaderThread(QThread):
         yt_opts = {
             'quiet': True,
             'no_warnings': True,
+            'noplaylist': True,
             'progress_hooks': [self._progress_hook],
         }
 
@@ -117,7 +118,7 @@ class QualityFetchThread(QThread):
 
     def run(self):
         try:
-            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
+            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'noplaylist': True}) as ydl:
                 info = ydl.extract_info(self.url, download=False)
             title = info.get('title', 'Untitled')
             resolutions = sorted(
