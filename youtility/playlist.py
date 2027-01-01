@@ -6,7 +6,7 @@ import subprocess
 
 import yt_dlp
 from yt_dlp.utils import DownloadError
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QMovie
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QGroupBox, QComboBox, QFileDialog, QHBoxLayout, \
     QSpacerItem, QLabel, QListWidgetItem, QMessageBox
@@ -125,8 +125,9 @@ class DownloaderThread(QThread):
 
 
 class QualityFetchThread(QThread):
-    qualities_ready = pyqtSignal(list, str)
+    qualities_ready = pyqtSignal(list, str, str)
     playlist_ready = pyqtSignal(list, str)
+    fetch_error = pyqtSignal(str, str)
 
     def __init__(self, url):
         super().__init__()
@@ -134,14 +135,15 @@ class QualityFetchThread(QThread):
 
     def run(self):
         try:
-            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
+            with yt_dlp.YoutubeDL({
+                    'quiet': True, 'no_warnings': True, 'extract_flat': 'in_playlist'}) as ydl:
                 info = ydl.extract_info(self.url, download=False)
             title = info.get('title', 'Untitled')
             resolutions = sorted(
                 {f"{f['height']}p" for f in info.get('formats', []) if f.get('height')},
                 key=lambda r: int(r[:-1]),
             )
-            self.qualities_ready.emit(resolutions, title)
+            self.qualities_ready.emit(resolutions, title, self.url)
             videos = [
                 (index, entry.get('title', 'Untitled'))
                 for index, entry in enumerate(info.get('entries') or [])
@@ -149,7 +151,7 @@ class QualityFetchThread(QThread):
             ]
             self.playlist_ready.emit(videos, self.url)
         except Exception as e:
-            print(f"Error fetching qualities: {e}")
+            self.fetch_error.emit(str(e), self.url)
 
 
 class YoutubePlaylist(QWidget):
@@ -172,6 +174,10 @@ class YoutubePlaylist(QWidget):
         self.main_layout.addLayout(self.link_layout)
         self.link_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.link_entry = LineEdit(self)
+        self._quality_threads = []
+        self._quality_timer = QTimer(self)
+        self._quality_timer.setSingleShot(True)
+        self._quality_timer.timeout.connect(self._fetch_quality)
         self.link_entry.textChanged.connect(self.get_quality)
         self.link_entry.setPlaceholderText("Enter YouTube Playlist Link: ")
         self.link_layout.addWidget(self.link_entry)
@@ -179,7 +185,11 @@ class YoutubePlaylist(QWidget):
         self.video_selection_group = QGroupBox("Select videos to download")
         self.video_selection_list = ListWidget()
         self.video_selection_list.setMaximumHeight(150)
+        self.video_selection_list.hide()
+        self.video_selection_status = QLabel("Loading playlist videos...", self.video_selection_group)
+        self.video_selection_status.setWordWrap(True)
         video_selection_layout = QVBoxLayout(self.video_selection_group)
+        video_selection_layout.addWidget(self.video_selection_status)
         video_selection_layout.addWidget(self.video_selection_list)
         self.video_selection_group.hide()
         self.main_layout.addWidget(self.video_selection_group)
@@ -255,17 +265,38 @@ class YoutubePlaylist(QWidget):
     def get_quality(self):
         url = self.link_entry.text().strip()
         if not url.startswith(('http://', 'https://')):
+            self._quality_timer.stop()
             self.video_selection_list.clear()
             self.video_selection_group.hide()
             return
         self.video_selection_list.clear()
-        self.video_selection_group.hide()
-        self._quality_thread = QualityFetchThread(url)
-        self._quality_thread.qualities_ready.connect(self._on_qualities_ready)
-        self._quality_thread.playlist_ready.connect(self._on_playlist_ready)
-        self._quality_thread.start()
+        self.video_selection_list.hide()
+        self.video_selection_status.setText("Loading playlist videos...")
+        self.video_selection_status.show()
+        self.video_selection_group.setTitle("Playlist Videos")
+        self.video_selection_group.show()
+        self._quality_timer.start(500)
 
-    def _on_qualities_ready(self, resolutions, title):
+    def _fetch_quality(self):
+        url = self.link_entry.text().strip()
+        if not url.startswith(('http://', 'https://')):
+            return
+        thread = QualityFetchThread(url)
+        self._quality_threads.append(thread)
+        thread.qualities_ready.connect(self._on_qualities_ready)
+        thread.playlist_ready.connect(self._on_playlist_ready)
+        thread.fetch_error.connect(self._on_playlist_fetch_error)
+        thread.finished.connect(self._forget_quality_thread)
+        thread.start()
+
+    def _forget_quality_thread(self):
+        thread = self.sender()
+        if thread in self._quality_threads:
+            self._quality_threads.remove(thread)
+
+    def _on_qualities_ready(self, resolutions, title, url):
+        if url != self.link_entry.text().strip():
+            return
         self._playlist_title = title
         self.quality_menu.clear()
         for res in resolutions:
@@ -285,7 +316,26 @@ class YoutubePlaylist(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, index)
             self.video_selection_list.addItem(item)
 
-        self.video_selection_group.setVisible(bool(videos))
+        if videos:
+            self.video_selection_group.setTitle(f"Select videos to download ({len(videos)})")
+            self.video_selection_status.hide()
+            self.video_selection_list.show()
+        else:
+            self.video_selection_group.setTitle("Playlist Videos")
+            self.video_selection_status.setText(
+                "No playlist videos found. Check that the link is a playlist."
+            )
+            self.video_selection_status.show()
+            self.video_selection_list.hide()
+
+    def _on_playlist_fetch_error(self, error, url):
+        if url != self.link_entry.text().strip():
+            return
+        self.video_selection_list.clear()
+        self.video_selection_list.hide()
+        self.video_selection_status.setText(f"Could not load playlist videos: {error}")
+        self.video_selection_status.show()
+        self.video_selection_group.show()
 
     def download(self):
         link = self.link_entry.text()
