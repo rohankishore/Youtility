@@ -21,6 +21,28 @@ with open(os.path.join(BASE_DIR, "resources", "misc", "config.json"), "r") as th
 def_sub_format = _themes["def_sub_format"]
 
 
+class CaptionsFetchThread(QThread):
+    captions_ready = pyqtSignal(list)
+
+    def __init__(self, url):
+        super().__init__()
+        self.url = url
+
+    def run(self):
+        try:
+            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
+                info = ydl.extract_info(self.url, download=False)
+            captions = info.get('subtitles') or info.get('automatic_captions') or {}
+            language_names = []
+            for code, entries in captions.items():
+                name = entries[0].get('name', code) if entries else code
+                if name not in language_names:
+                    language_names.append(name)
+            self.captions_ready.emit(language_names)
+        except (DownloadError, Exception):
+            pass
+
+
 class DownloaderThread(QThread):
     download_finished = pyqtSignal()
 
@@ -196,28 +218,6 @@ class CaptionWidget(QWidget):
                 pass
 
         else:
-class CaptionsFetchThread(QThread):
-    captions_ready = pyqtSignal(list)
-
-    def __init__(self, url):
-        super().__init__()
-        self.url = url
-
-    def run(self):
-        try:
-            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
-                info = ydl.extract_info(self.url, download=False)
-            captions = info.get('subtitles') or info.get('automatic_captions') or {}
-            language_names = []
-            for code, entries in captions.items():
-                name = entries[0].get('name', code) if entries else code
-                if name not in language_names:
-                    language_names.append(name)
-            self.captions_ready.emit(language_names)
-        except (DownloadError, Exception):
-            pass
-
-
             url = link.strip()
             if not url.startswith(('http://', 'https://')):
                 return
