@@ -175,15 +175,15 @@ class CutVideos(QWidget):
         self.console_output.append(text)
 
     def init_timers(self):
-        link = self.link_entry.text()
+        link = self.link_entry.text().strip()
+        if not link.startswith(('http://', 'https://')):
+            return
         try:
             import yt_dlp
 
-            ydl_opts = {}
-            length = ""
-
-            video = YouTube(link)
-            length = (video.length)
+            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'noplaylist': True}) as ydl:
+                info = ydl.extract_info(link, download=False)
+            length = int(info.get('duration') or 0)
             length = self.seconds_to_hhmmss(length)
             self.end_time.setText(length)
         except Exception as e:

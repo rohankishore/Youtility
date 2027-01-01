@@ -140,7 +140,7 @@ class Window(FramelessWindow):
                              FIF.SETTING)
         self.navigationBar.addItem(
             routeKey='About',
-            icon=FIF.HELP,
+            icon=FIF.HEART,
             text='About',
             onClick=self.showMessageBox,
             selectable=False,
