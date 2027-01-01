@@ -196,24 +196,41 @@ class CaptionWidget(QWidget):
                 pass
 
         else:
-            try:
-                with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
-                    info = ydl.extract_info(link, download=False)
-                captions = info.get('subtitles') or info.get('automatic_captions') or {}
-                language_names = []
-                for code, entries in captions.items():
-                    name = entries[0].get('name', code) if entries else code
-                    if name not in language_names:
-                        language_names.append(name)
+class CaptionsFetchThread(QThread):
+    captions_ready = pyqtSignal(list)
 
-                self.caption_label = StrongBodyLabel('Caption Language', self)
-                self.captions_layout.addWidget(self.caption_label)
-                self.caption_list = QComboBox()
-                self.caption_list.addItems(language_names)
-                self.captions_layout.addWidget(self.caption_list)
+    def __init__(self, url):
+        super().__init__()
+        self.url = url
 
-            except (DownloadError, Exception):
-                pass
+    def run(self):
+        try:
+            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
+                info = ydl.extract_info(self.url, download=False)
+            captions = info.get('subtitles') or info.get('automatic_captions') or {}
+            language_names = []
+            for code, entries in captions.items():
+                name = entries[0].get('name', code) if entries else code
+                if name not in language_names:
+                    language_names.append(name)
+            self.captions_ready.emit(language_names)
+        except (DownloadError, Exception):
+            pass
+
+
+            url = link.strip()
+            if not url.startswith(('http://', 'https://')):
+                return
+            self._captions_thread = CaptionsFetchThread(url)
+            self._captions_thread.captions_ready.connect(self._on_captions_ready)
+            self._captions_thread.start()
+
+    def _on_captions_ready(self, language_names):
+        self.caption_label = StrongBodyLabel('Caption Language', self)
+        self.captions_layout.addWidget(self.caption_label)
+        self.caption_list = QComboBox()
+        self.caption_list.addItems(language_names)
+        self.captions_layout.addWidget(self.caption_list)
 
     def download(self):
 

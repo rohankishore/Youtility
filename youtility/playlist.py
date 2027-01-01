@@ -187,22 +187,40 @@ class YoutubePlaylist(QWidget):
         else:
             self.audio_format_choice.hide()
 
-    def get_quality(self):
-        url = self.link_entry.text()
+class QualityFetchThread(QThread):
+    qualities_ready = pyqtSignal(list)
+
+    def __init__(self, url):
+        super().__init__()
+        self.url = url
+
+    def run(self):
         try:
             with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
-                info = ydl.extract_info(url, download=False)
+                info = ydl.extract_info(self.url, download=False)
             resolutions = sorted(
                 {f"{f['height']}p" for f in info.get('formats', []) if f.get('height')},
                 key=lambda r: int(r[:-1]),
             )
-            self.quality_menu.clear()
-            for res in resolutions:
-                self.quality_menu.addItem(res)
-            if "360p" in resolutions:
-                self.quality_menu.setCurrentText("360p")
+            self.qualities_ready.emit(resolutions)
         except (DownloadError, Exception):
             pass
+
+
+    def get_quality(self):
+        url = self.link_entry.text().strip()
+        if not url.startswith(('http://', 'https://')):
+            return
+        self._quality_thread = QualityFetchThread(url)
+        self._quality_thread.qualities_ready.connect(self._on_qualities_ready)
+        self._quality_thread.start()
+
+    def _on_qualities_ready(self, resolutions):
+        self.quality_menu.clear()
+        for res in resolutions:
+            self.quality_menu.addItem(res)
+        if "360p" in resolutions:
+            self.quality_menu.setCurrentText("360p")
 
     def download(self):
         link = self.link_entry.text()
