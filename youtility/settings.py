@@ -62,6 +62,7 @@ class SettingsPage(QWidget):
             _themes.get("sb_mode", "off"),
             _themes.get("sb_categories", DEFAULT_CATEGORIES),
             self,
+            enabled=_themes.get("sb_enabled", False),
         )
         pref_layout.addWidget(self.sponsorblock_options)
 
@@ -84,6 +85,7 @@ class SettingsPage(QWidget):
         _themes["progressive"] = progressive_state
         _themes["sb_mode"] = self.sponsorblock_options.current_mode()
         _themes["sb_categories"] = self.sponsorblock_options.selected_categories()
+        _themes["sb_enabled"] = self.sponsorblock_options.is_enabled()
 
         with open(CONFIG_PATH, "w") as json_file:
             json.dump(_themes, json_file)

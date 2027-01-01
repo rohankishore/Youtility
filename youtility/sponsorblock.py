@@ -1,5 +1,5 @@
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QGroupBox, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 from qfluentwidgets import CheckBox, ComboBox
 
 
@@ -21,12 +21,16 @@ SPONSORBLOCK_CATEGORIES = [
 
 
 class SponsorBlockOptionsWidget(QWidget):
-    def __init__(self, mode="off", categories=None, parent=None):
+    def __init__(self, mode="off", categories=None, parent=None, enabled=False):
         super().__init__(parent)
         selected_categories = set(DEFAULT_CATEGORIES if categories is None else categories)
 
+        self.group_box = QGroupBox("SponsorBlock", self)
+        self.group_box.setCheckable(True)
+        self.group_box.setChecked(enabled)
+
         self.toggle_button = QToolButton(self)
-        self.toggle_button.setText("SponsorBlock")
+        self.toggle_button.setText("Options")
         self.toggle_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.toggle_button.setCheckable(True)
         self.toggle_button.toggled.connect(self._set_expanded)
@@ -40,6 +44,8 @@ class SponsorBlockOptionsWidget(QWidget):
         self.mode_combo.setCurrentText(mode)
         mode_layout.addWidget(self.mode_combo)
         details_layout.addLayout(mode_layout)
+        if enabled and self.mode_combo.currentText() == "off":
+            self.mode_combo.setCurrentText("mark")
 
         categories_layout = QHBoxLayout()
         self.category_checkboxes = {}
@@ -55,11 +61,27 @@ class SponsorBlockOptionsWidget(QWidget):
             categories_layout.addLayout(column_layout)
         details_layout.addLayout(categories_layout)
 
+        group_layout = QVBoxLayout(self.group_box)
+        group_layout.addWidget(self.toggle_button)
+        group_layout.addWidget(self.details)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.toggle_button)
-        layout.addWidget(self.details)
+        layout.addWidget(self.group_box)
+        self.group_box.toggled.connect(self._on_enabled_changed)
+        self.mode_combo.currentTextChanged.connect(self._on_mode_changed)
         self._set_expanded(False)
+
+    def _on_enabled_changed(self, enabled):
+        if enabled and self.current_mode() == "off":
+            self.mode_combo.setCurrentText("mark")
+        elif not enabled:
+            self.toggle_button.setChecked(False)
+
+    def _on_mode_changed(self, mode):
+        if mode == "off" and self.is_enabled():
+            self.group_box.setChecked(False)
+        elif mode != "off" and not self.is_enabled():
+            self.group_box.setChecked(True)
 
     def _set_expanded(self, expanded):
         self.toggle_button.setArrowType(
@@ -69,6 +91,12 @@ class SponsorBlockOptionsWidget(QWidget):
 
     def current_mode(self):
         return self.mode_combo.currentText()
+
+    def is_enabled(self):
+        return self.group_box.isChecked()
+
+    def download_mode(self):
+        return self.current_mode() if self.is_enabled() else "off"
 
     def selected_categories(self):
         return [
