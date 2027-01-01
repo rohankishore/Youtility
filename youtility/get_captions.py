@@ -13,7 +13,9 @@ from qfluentwidgets import (LineEdit,
 
 from consts import msgs, extension
 
-with open("resources/misc/config.json", "r") as themes_file:
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+with open(os.path.join(BASE_DIR, "resources", "misc", "config.json"), "r") as themes_file:
     _themes = json.load(themes_file)
 
 def_sub_format = _themes["def_sub_format"]
