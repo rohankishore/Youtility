@@ -2,7 +2,9 @@
 
 ![Group 3 (1)](https://github.com/rohankishore/Youtility/assets/109947257/8ec73f10-0bed-4dbc-8201-269db2adaddc)
 
-YouTube video and playlist downloader made with PyQt6 and YT-DLP (Migrated from PyTube). [Download Now](https://github.com/rohankishore/Youtility/releases)
+**The Most OVERKILL YouTube Downloader You Will Find!**
+
+YouTube video, audio, playlist and trimmed video downloader made with PyQt6 and YT-DLP (Migrated from PyTube). [Download Now](https://github.com/rohankishore/Youtility/releases)
 
 </div>
 
