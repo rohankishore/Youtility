@@ -32,6 +32,10 @@ If you've tried downloading YouTube videos online, you're familiar with the abov
 - Cut and Download specific parts of a video
 - Video to Mp3 / FLAC
 - Individual caption files
+
+**And, additional features includes: **
+- Sponsorblock support: Remove self promos, sponsorships segments, etc from the video  
+- Playlist Checklist: Download only specific videos from an playlist
   
 
 ## 🧩 How does it look?  
