@@ -4,7 +4,6 @@ import sys
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QObject, pyqtSlot
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, \
     QSpacerItem, QLabel, QFileDialog
-from pytube import YouTube
 from qfluentwidgets import (LineEdit,
                             ListWidget, PushButton, MessageBox, ProgressBar, TextEdit)
 
