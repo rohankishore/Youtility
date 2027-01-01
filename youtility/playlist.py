@@ -100,6 +100,26 @@ class DownloaderThread(QThread):
         self.list_item.setText((title + " - Downloaded"))
 
 
+class QualityFetchThread(QThread):
+    qualities_ready = pyqtSignal(list)
+
+    def __init__(self, url):
+        super().__init__()
+        self.url = url
+
+    def run(self):
+        try:
+            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
+                info = ydl.extract_info(self.url, download=False)
+            resolutions = sorted(
+                {f"{f['height']}p" for f in info.get('formats', []) if f.get('height')},
+                key=lambda r: int(r[:-1]),
+            )
+            self.qualities_ready.emit(resolutions)
+        except (DownloadError, Exception):
+            pass
+
+
 class YoutubePlaylist(QWidget):
     def __init__(self):
         super().__init__()
@@ -186,26 +206,6 @@ class YoutubePlaylist(QWidget):
             self.options_group_layout.addWidget(self.audio_format_choice)
         else:
             self.audio_format_choice.hide()
-
-class QualityFetchThread(QThread):
-    qualities_ready = pyqtSignal(list)
-
-    def __init__(self, url):
-        super().__init__()
-        self.url = url
-
-    def run(self):
-        try:
-            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
-                info = ydl.extract_info(self.url, download=False)
-            resolutions = sorted(
-                {f"{f['height']}p" for f in info.get('formats', []) if f.get('height')},
-                key=lambda r: int(r[:-1]),
-            )
-            self.qualities_ready.emit(resolutions)
-        except (DownloadError, Exception):
-            pass
-
 
     def get_quality(self):
         url = self.link_entry.text().strip()
