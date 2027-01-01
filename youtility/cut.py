@@ -5,7 +5,7 @@ from PyQt6.QtCore import Qt, QThread, pyqtSignal, QObject, pyqtSlot
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, \
     QSpacerItem, QLabel, QFileDialog
 from qfluentwidgets import (LineEdit,
-                            ListWidget, PushButton, MessageBox, ProgressBar, TextEdit)
+                            ListWidget, PushButton, PrimaryPushButton, MessageBox, ProgressBar, TextEdit)
 
 logging.basicConfig(level=logging.DEBUG, format='%(asctime)s - %(levelname)s - %(message)s')
 
@@ -96,6 +96,8 @@ class CutVideos(QWidget):
         self.setObjectName("Cut")
 
         self.main_layout = QVBoxLayout()
+        self.main_layout.setContentsMargins(24, 20, 24, 20)
+        self.main_layout.setSpacing(10)
         self.main_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         # YouTube Link Entry
@@ -135,7 +137,7 @@ class CutVideos(QWidget):
         self.button_layout = QHBoxLayout()
         self.main_layout.addLayout(self.button_layout)
         self.button_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.download_button = PushButton()
+        self.download_button = PrimaryPushButton()
         self.download_button.setText("Cut & Download")
         self.download_button.clicked.connect(self.download)
         self.button_layout.addWidget(self.download_button)

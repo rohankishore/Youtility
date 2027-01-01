@@ -11,7 +11,7 @@ from PyQt6.QtGui import QMovie
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QGroupBox, QComboBox, QFileDialog, QHBoxLayout, \
     QSpacerItem, QLabel, QListWidgetItem, QProgressBar
 from qfluentwidgets import (LineEdit,
-                            StrongBodyLabel, MessageBox, CheckBox, ListWidget, PushButton, ComboBox, ProgressBar)
+                            StrongBodyLabel, MessageBox, CheckBox, ListWidget, PushButton, PrimaryPushButton, ComboBox, ProgressBar)
 
 from consts import msgs, extension
 
@@ -141,6 +141,8 @@ class YoutubeVideo(QWidget):
         self.audio_only_checkbox = ""
 
         self.main_layout = QVBoxLayout()
+        self.main_layout.setContentsMargins(24, 20, 24, 20)
+        self.main_layout.setSpacing(10)
         self.main_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         # YouTube Link Entry
@@ -191,7 +193,7 @@ class YoutubeVideo(QWidget):
         self.button_layout = QHBoxLayout()
         self.main_layout.addLayout(self.button_layout)
         self.button_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.download_button = PushButton()
+        self.download_button = PrimaryPushButton()
         self.download_button.setText("Download")
         self.download_button.clicked.connect(self.download)
         self.button_layout.addWidget(self.download_button)

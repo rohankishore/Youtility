@@ -130,7 +130,7 @@ class Window(FramelessWindow):
         self.hBoxLayout.setStretchFactor(self.stackWidget, 1)
 
     def initNavigation(self):
-        self.addSubInterface(self.videoInterface, FIF.VIDEO, 'Video', selectedIcon=FIF.VIDEO)
+        self.addSubInterface(self.videoInterface, FIF.PLAY_SOLID, 'Video', selectedIcon=FIF.PLAY_SOLID)
         self.addSubInterface(self.playlistInterface, FIF.FOLDER, 'Playlist', selectedIcon=FIF.FOLDER)
         self.addSubInterface(self.cutInterface, FIF.CUT, 'Cut & Download', selectedIcon=FIF.CUT)
         self.addSubInterface(self.captionInterface, FIF.CHAT, 'Captions', selectedIcon=FIF.CHAT)

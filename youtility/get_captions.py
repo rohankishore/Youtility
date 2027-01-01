@@ -9,7 +9,7 @@ from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QComboBox, QFileDialog, QHBoxLayout, \
     QSpacerItem, QListWidgetItem
 from qfluentwidgets import (LineEdit,
-                            StrongBodyLabel, MessageBox, ListWidget, PushButton)
+                            StrongBodyLabel, MessageBox, ListWidget, PushButton, PrimaryPushButton)
 
 from consts import msgs, extension
 
@@ -144,6 +144,8 @@ class CaptionWidget(QWidget):
         self.caption_list = None
 
         self.main_layout = QVBoxLayout()
+        self.main_layout.setContentsMargins(24, 20, 24, 20)
+        self.main_layout.setSpacing(10)
         self.main_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         # YouTube Link Entry
@@ -179,7 +181,7 @@ class CaptionWidget(QWidget):
         self.main_layout.addLayout(self.button_layout)
         self.button_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
-        self.download_button = PushButton()
+        self.download_button = PrimaryPushButton()
         self.download_button.setText("Download")
         self.download_button.clicked.connect(self.download)
         self.convert_captions = PushButton()
