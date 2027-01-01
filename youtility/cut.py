@@ -148,9 +148,6 @@ class CutVideos(QWidget):
         self.main_layout.addSpacerItem(spacer_item_medium)
         self.main_layout.addSpacerItem(spacer_item_medium)
 
-        disclaimer = QLabel("<b>***</b> <b><i> This feature uses YT-DLP and requires <a href='https://ffmpeg.org/download.html'>ffmpeg</a> and will take slightly longer time to render, and the quality is also NOT adjustable.</i></b>")
-        self.main_layout.addWidget(disclaimer)
-
         self.count_layout = QHBoxLayout()
         self.download_list_widget = ListWidget()
         self.count_layout.addWidget(self.download_list_widget)
