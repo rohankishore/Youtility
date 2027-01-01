@@ -1,29 +1,14 @@
 import json
 import os
 
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QGroupBox, QPushButton, QComboBox, QSpacerItem
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QGroupBox, QPushButton, QComboBox, QSpacerItem
 from qfluentwidgets import (LineEdit, StrongBodyLabel, MessageBox, CheckBox, ComboBox)
-from sponsorblock import DEFAULT_CATEGORIES
+from sponsorblock import DEFAULT_CATEGORIES, SponsorBlockOptionsWidget
 
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resources", "misc", "config.json")
 
 with open(CONFIG_PATH, "r") as themes_file:
     _themes = json.load(themes_file)
-
-SPONSORBLOCK_CATEGORIES = [
-    ("sponsor", "Paid promotion"),
-    ("selfpromo", "Self-promotion"),
-    ("interaction", "Like/subscribe reminders"),
-    ("intro", "Intro"),
-    ("outro", "Endcards and credits"),
-    ("preview", "Preview or recap"),
-    ("filler", "Filler tangent"),
-    ("hook", "Hook or greetings"),
-    ("music_offtopic", "Non-music section"),
-    ("poi_highlight", "Highlight point (mark only)"),
-    ("chapter", "Community chapters (mark only)"),
-]
-
 
 class SettingsPage(QWidget):
     def __init__(self):
@@ -73,29 +58,12 @@ class SettingsPage(QWidget):
             pass
         pref_layout.addWidget(self.set_progressive)
 
-        sponsorblock_group = QGroupBox("SponsorBlock", self)
-        sponsorblock_layout = QVBoxLayout(sponsorblock_group)
-        sponsorblock_layout.addWidget(StrongBodyLabel("Mode:", self))
-        self.sb_mode = ComboBox()
-        self.sb_mode.addItems(["off", "mark", "remove"])
-        self.sb_mode.setCurrentText(_themes.get("sb_mode", "off"))
-        sponsorblock_layout.addWidget(self.sb_mode)
-
-        categories_layout = QHBoxLayout()
-        self.sb_category_checkboxes = {}
-        selected_categories = set(_themes.get("sb_categories", DEFAULT_CATEGORIES))
-        midpoint = (len(SPONSORBLOCK_CATEGORIES) + 1) // 2
-        for column_categories in (
-                SPONSORBLOCK_CATEGORIES[:midpoint], SPONSORBLOCK_CATEGORIES[midpoint:]):
-            column_layout = QVBoxLayout()
-            for category, label in column_categories:
-                checkbox = CheckBox(label, self)
-                checkbox.setChecked(category in selected_categories)
-                column_layout.addWidget(checkbox)
-                self.sb_category_checkboxes[category] = checkbox
-            categories_layout.addLayout(column_layout)
-        sponsorblock_layout.addLayout(categories_layout)
-        pref_layout.addWidget(sponsorblock_group)
+        self.sponsorblock_options = SponsorBlockOptionsWidget(
+            _themes.get("sb_mode", "off"),
+            _themes.get("sb_categories", DEFAULT_CATEGORIES),
+            self,
+        )
+        pref_layout.addWidget(self.sponsorblock_options)
 
         # Apply Button
         self.apply_button = QPushButton("Apply")
@@ -114,12 +82,8 @@ class SettingsPage(QWidget):
         _themes["theme"] = self.theme_color_line_edit.text()
         _themes["def_sub_format"] = self.def_sub_format.currentText()
         _themes["progressive"] = progressive_state
-        _themes["sb_mode"] = self.sb_mode.currentText()
-        _themes["sb_categories"] = [
-            category
-            for category, checkbox in self.sb_category_checkboxes.items()
-            if checkbox.isChecked()
-        ]
+        _themes["sb_mode"] = self.sponsorblock_options.current_mode()
+        _themes["sb_categories"] = self.sponsorblock_options.selected_categories()
 
         with open(CONFIG_PATH, "w") as json_file:
             json.dump(_themes, json_file)

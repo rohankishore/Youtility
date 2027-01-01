@@ -14,7 +14,7 @@ from qfluentwidgets import (LineEdit,
                             StrongBodyLabel, MessageBox, CheckBox, ListWidget, PushButton, PrimaryPushButton, ComboBox, ProgressBar)
 
 from consts import msgs, extension
-from sponsorblock import DEFAULT_CATEGORIES, sponsorblock_postprocessors
+from sponsorblock import DEFAULT_CATEGORIES, SponsorBlockOptionsWidget, sponsorblock_postprocessors
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -196,6 +196,8 @@ class YoutubeVideo(QWidget):
         self.options_group_layout.addWidget(self.captions_checkbox)
         self.options_group_layout.addWidget(self.audio_only_checkbox)
         self.options_group_layout.addWidget(self.thumbnail_url_checkbox)
+        self.sponsorblock_options = SponsorBlockOptionsWidget(sb_mode, sb_categories, self.options_group)
+        self.options_group_layout.addWidget(self.sponsorblock_options)
         self.options_group_layout.addSpacerItem(spacer_item_medium)
         self.options_layout.addWidget(self.options_group)
 
@@ -342,8 +344,8 @@ class YoutubeVideo(QWidget):
             caption_list=self.caption_list,
             mp3_only=mp3_only,
             audio_format=audio_format,
-            sb_mode=sb_mode,
-            sb_categories=sb_categories
+            sb_mode=self.sponsorblock_options.current_mode(),
+            sb_categories=self.sponsorblock_options.selected_categories()
         )
         self.downloader_thread.download_finished.connect(self.show_download_finished_message)
         self.downloader_thread.download_error.connect(self._on_download_error)

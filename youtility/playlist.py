@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import QWidget, QVBoxLayout, QGroupBox, QComboBox, QFileDia
     QSpacerItem, QLabel, QListWidgetItem, QMessageBox
 from qfluentwidgets import (LineEdit,
                             CheckBox, ListWidget, TextEdit, PushButton, PrimaryPushButton, ComboBox)
-from sponsorblock import DEFAULT_CATEGORIES, sponsorblock_postprocessors
+from sponsorblock import DEFAULT_CATEGORIES, SponsorBlockOptionsWidget, sponsorblock_postprocessors
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -206,6 +206,8 @@ class YoutubePlaylist(QWidget):
         self.options_group_layout = QVBoxLayout(self.options_group)
         self.options_group_layout.addWidget(self.thumbnail_url_checkbox)
         self.options_group_layout.addWidget(self.audio_only_checkbox)
+        self.sponsorblock_options = SponsorBlockOptionsWidget(sb_mode, sb_categories, self.options_group)
+        self.options_group_layout.addWidget(self.sponsorblock_options)
         self.options_group_layout.addSpacerItem(spacer_item_medium)
         self.options_layout.addWidget(self.options_group)
 
@@ -323,8 +325,8 @@ class YoutubePlaylist(QWidget):
             audio_format=audio_format,
             filename=filename_without_extension,
             selected_indices=selected_indices,
-            sb_mode=sb_mode,
-            sb_categories=sb_categories
+            sb_mode=self.sponsorblock_options.current_mode(),
+            sb_categories=self.sponsorblock_options.selected_categories()
         )
         self.downloader_thread.download_finished.connect(self.show_download_finished_message)
         self.downloader_thread.download_error.connect(self._on_download_error)
