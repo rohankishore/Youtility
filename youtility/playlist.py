@@ -13,7 +13,9 @@ from pytube import Playlist
 from qfluentwidgets import (LineEdit,
                             CheckBox, ListWidget, TextEdit, PushButton, ComboBox)
 
-with open("resources/misc/config.json", "r") as themes_file:
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+with open(os.path.join(BASE_DIR, "resources", "misc", "config.json"), "r") as themes_file:
     _themes = json.load(themes_file)
 
 progressive = _themes["progressive"]

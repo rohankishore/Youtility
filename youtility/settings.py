@@ -1,9 +1,12 @@
 import json
+import os
 
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QGroupBox, QPushButton, QComboBox, QSpacerItem
 from qfluentwidgets import (LineEdit, StrongBodyLabel, MessageBox, CheckBox, ComboBox)
 
-with open("resources/misc/config.json", "r") as themes_file:
+CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resources", "misc", "config.json")
+
+with open(CONFIG_PATH, "r") as themes_file:
     _themes = json.load(themes_file)
 
 
@@ -73,7 +76,7 @@ class SettingsPage(QWidget):
         _themes["def_sub_format"] = self.def_sub_format.currentText()
         _themes["progressive"] = progressive_state
 
-        with open("resources/misc/config.json", "w") as json_file:
+        with open(CONFIG_PATH, "w") as json_file:
             json.dump(_themes, json_file)
 
         w = MessageBox(
