@@ -3,12 +3,12 @@ import os
 
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QGroupBox, QPushButton, QComboBox, QSpacerItem
 from qfluentwidgets import (LineEdit, StrongBodyLabel, MessageBox, CheckBox, ComboBox)
+from sponsorblock import DEFAULT_CATEGORIES, SponsorBlockOptionsWidget
 
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resources", "misc", "config.json")
 
 with open(CONFIG_PATH, "r") as themes_file:
     _themes = json.load(themes_file)
-
 
 class SettingsPage(QWidget):
     def __init__(self):
@@ -58,6 +58,14 @@ class SettingsPage(QWidget):
             pass
         pref_layout.addWidget(self.set_progressive)
 
+        self.sponsorblock_options = SponsorBlockOptionsWidget(
+            _themes.get("sb_mode", "off"),
+            _themes.get("sb_categories", DEFAULT_CATEGORIES),
+            self,
+            enabled=_themes.get("sb_enabled", False),
+        )
+        pref_layout.addWidget(self.sponsorblock_options)
+
         # Apply Button
         self.apply_button = QPushButton("Apply")
         self.apply_button.clicked.connect(self.save_json)
@@ -75,6 +83,9 @@ class SettingsPage(QWidget):
         _themes["theme"] = self.theme_color_line_edit.text()
         _themes["def_sub_format"] = self.def_sub_format.currentText()
         _themes["progressive"] = progressive_state
+        _themes["sb_mode"] = self.sponsorblock_options.current_mode()
+        _themes["sb_categories"] = self.sponsorblock_options.selected_categories()
+        _themes["sb_enabled"] = self.sponsorblock_options.is_enabled()
 
         with open(CONFIG_PATH, "w") as json_file:
             json.dump(_themes, json_file)

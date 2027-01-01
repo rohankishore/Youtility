@@ -14,6 +14,7 @@ from qfluentwidgets import (LineEdit,
                             StrongBodyLabel, MessageBox, CheckBox, ListWidget, PushButton, PrimaryPushButton, ComboBox, ProgressBar)
 
 from consts import msgs, extension
+from sponsorblock import DEFAULT_CATEGORIES, SponsorBlockOptionsWidget, sponsorblock_postprocessors
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -22,6 +23,9 @@ with open(os.path.join(BASE_DIR, "resources", "misc", "config.json"), "r") as th
 
 theme_color = _themes["theme"]
 progressive = _themes["progressive"]
+sb_mode = _themes.get("sb_mode", "off")
+sb_categories = _themes.get("sb_categories", DEFAULT_CATEGORIES)
+sb_enabled = _themes.get("sb_enabled", False)
 
 
 class DownloaderThread(QThread):
@@ -30,7 +34,8 @@ class DownloaderThread(QThread):
     progress_update = pyqtSignal(int)
 
     def __init__(self, link, quality, download_captions, copy_thumbnail_link, dwnld_list_widget, quality_menu,
-                 loading_label, main_window, save_path, mp3_only, audio_format, filename, caption_list=None, folder_path=None):
+                 loading_label, main_window, save_path, mp3_only, audio_format, filename, caption_list=None,
+                 folder_path=None, sb_mode="off", sb_categories=None):
         super().__init__()
         self.link = link
         self.quality = quality
@@ -47,6 +52,8 @@ class DownloaderThread(QThread):
         self.audio_format = audio_format
         self.file_size = 0
         self.filename = filename
+        self.sb_mode = sb_mode
+        self.sb_categories = DEFAULT_CATEGORIES if sb_categories is None else sb_categories
 
     def run(self):
         self.loading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -83,6 +90,10 @@ class DownloaderThread(QThread):
                 'preferredcodec': codec,
             }]
 
+        sponsorblock_pps = sponsorblock_postprocessors(self.sb_mode, self.sb_categories)
+        if sponsorblock_pps:
+            yt_opts.setdefault('postprocessors', []).extend(sponsorblock_pps)
+
         if self.download_captions and hasattr(self, 'caption_list'):
             lang_get = self.caption_list.currentText()
             subtitles = info.get('subtitles') or info.get('automatic_captions') or {}
@@ -97,7 +108,9 @@ class DownloaderThread(QThread):
 
         try:
             with yt_dlp.YoutubeDL(yt_opts) as ydl:
-                ydl.download([self.link])
+                return_code = ydl.download([self.link])
+                if return_code:
+                    raise DownloadError(f"yt-dlp failed with exit code {return_code}")
             self.download_finished.emit()
             self.list_item.setText((title + " - Downloaded"))
         except Exception as e:
@@ -186,6 +199,9 @@ class YoutubeVideo(QWidget):
         self.options_group_layout.addWidget(self.thumbnail_url_checkbox)
         self.options_group_layout.addSpacerItem(spacer_item_medium)
         self.options_layout.addWidget(self.options_group)
+        self.sponsorblock_options = SponsorBlockOptionsWidget(
+            sb_mode, sb_categories, self, enabled=sb_enabled)
+        self.options_layout.addWidget(self.sponsorblock_options, 0, Qt.AlignmentFlag.AlignTop)
 
         self.main_layout.addSpacerItem(spacer_item_small)
 
@@ -329,7 +345,9 @@ class YoutubeVideo(QWidget):
             main_window=self,
             caption_list=self.caption_list,
             mp3_only=mp3_only,
-            audio_format=audio_format
+            audio_format=audio_format,
+            sb_mode=self.sponsorblock_options.download_mode(),
+            sb_categories=self.sponsorblock_options.selected_categories()
         )
         self.downloader_thread.download_finished.connect(self.show_download_finished_message)
         self.downloader_thread.download_error.connect(self._on_download_error)
