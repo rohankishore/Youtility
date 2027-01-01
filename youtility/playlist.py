@@ -207,11 +207,11 @@ class YoutubePlaylist(QWidget):
         self.options_group_layout = QVBoxLayout(self.options_group)
         self.options_group_layout.addWidget(self.thumbnail_url_checkbox)
         self.options_group_layout.addWidget(self.audio_only_checkbox)
-        self.sponsorblock_options = SponsorBlockOptionsWidget(
-            sb_mode, sb_categories, self.options_group, enabled=sb_enabled)
-        self.options_group_layout.addWidget(self.sponsorblock_options)
         self.options_group_layout.addSpacerItem(spacer_item_medium)
         self.options_layout.addWidget(self.options_group)
+        self.sponsorblock_options = SponsorBlockOptionsWidget(
+            sb_mode, sb_categories, self, enabled=sb_enabled)
+        self.options_layout.addWidget(self.sponsorblock_options, 0, Qt.AlignmentFlag.AlignTop)
 
         self.main_layout.addSpacerItem(spacer_item_small)
 
