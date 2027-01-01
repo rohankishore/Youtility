@@ -26,6 +26,7 @@ progressive = _themes["progressive"]
 
 class DownloaderThread(QThread):
     download_finished = pyqtSignal()
+    download_error = pyqtSignal(str)
     progress_update = pyqtSignal(int)
 
     def __init__(self, link, quality, download_captions, copy_thumbnail_link, dwnld_list_widget, quality_menu,
@@ -59,6 +60,7 @@ class DownloaderThread(QThread):
             'quiet': True,
             'no_warnings': True,
             'noplaylist': True,
+            'extractor_args': {'youtube': {'player_client': ['android', 'web']}},
             'progress_hooks': [self._progress_hook],
         }
 
@@ -94,11 +96,14 @@ class DownloaderThread(QThread):
             yt_opts['writeautomaticsub'] = True
             yt_opts['subtitleslangs'] = [lang]
 
-        with yt_dlp.YoutubeDL(yt_opts) as ydl:
-            ydl.download([self.link])
-
-        self.download_finished.emit()
-        self.list_item.setText((title + " - Downloaded"))
+        try:
+            with yt_dlp.YoutubeDL(yt_opts) as ydl:
+                ydl.download([self.link])
+            self.download_finished.emit()
+            self.list_item.setText((title + " - Downloaded"))
+        except Exception as e:
+            self.list_item.setText((title + f" - Failed: {e}"))
+            self.download_error.emit(str(e))
 
     def _progress_hook(self, d):
         if d.get('status') == 'downloading':
@@ -328,6 +333,7 @@ class YoutubeVideo(QWidget):
             audio_format=audio_format
         )
         self.downloader_thread.download_finished.connect(self.show_download_finished_message)
+        self.downloader_thread.download_error.connect(self._on_download_error)
         self.downloader_thread.progress_update.connect(self.update_progress_bar)
         self.progress_bar.show()
         self.downloader_thread.start()
