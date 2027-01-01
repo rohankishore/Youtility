@@ -184,7 +184,8 @@ class YoutubePlaylist(QWidget):
 
         self.video_selection_group = QGroupBox("Select videos to download")
         self.video_selection_list = ListWidget()
-        self.video_selection_list.setMaximumHeight(150)
+        self.video_selection_list.setMinimumHeight(220)
+        self.video_selection_list.setMaximumHeight(260)
         self.video_selection_list.hide()
         self.video_selection_status = QLabel("Loading playlist videos...", self.video_selection_group)
         self.video_selection_status.setWordWrap(True)
