@@ -65,6 +65,12 @@ pip install -r requirements.txt
   
 <br>
 
+## Roadmap
+
+Here are some upcoming features which i'd like to implement!
+- Download Queue: paste several links, with pause, cancel, retry, speed and ETA
+- Browser cookies: for age-restricted or members-only videos you have access to
+
 
 ## 🤝 Show Support  
 
