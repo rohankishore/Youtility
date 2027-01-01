@@ -40,7 +40,9 @@ If you've tried downloading YouTube videos online, you're familiar with the abov
 
 ## 🧩 How does it look?  
 
-<img width="1317" height="813" alt="image" src="https://github.com/user-attachments/assets/e30dc074-b30c-446c-a2e5-c3f9061146fe" />
+<img width="1355" height="855" alt="image" src="https://github.com/user-attachments/assets/c15c7023-209a-4353-9bf4-a14c138d5b92" />
+
+<img width="1337" height="992" alt="image" src="https://github.com/user-attachments/assets/d71acf4a-1424-46f0-828c-bddf69c6cee6" />
 
 <img width="1415" height="887" alt="image" src="https://github.com/user-attachments/assets/c92ab647-0b8b-4dc1-a723-445e2470491a" />
 
