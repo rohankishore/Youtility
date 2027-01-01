@@ -9,7 +9,7 @@ from yt_dlp.utils import DownloadError
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QMovie
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QGroupBox, QComboBox, QFileDialog, QHBoxLayout, \
-    QSpacerItem, QLabel, QListWidgetItem
+    QSpacerItem, QLabel, QListWidgetItem, QMessageBox
 from qfluentwidgets import (LineEdit,
                             CheckBox, ListWidget, TextEdit, PushButton, PrimaryPushButton, ComboBox)
 
@@ -26,7 +26,7 @@ class DownloaderThread(QThread):
 
     def __init__(self, link, quality, dwnld_list_widget, quality_menu,
                  loading_label, main_window, save_path, progress_text, mp3_only, filename, audio_format, folder_path=None,
-                 copy_thumbnail_link=None):
+                 copy_thumbnail_link=None, selected_indices=None):
         super().__init__()
         self.link = link
         self.quality = quality
@@ -41,6 +41,7 @@ class DownloaderThread(QThread):
         self.mp3_only = mp3_only
         self.audio_format = audio_format
         self.filename = filename
+        self.selected_indices = selected_indices
 
     def run(self):
         def get_gif():
@@ -60,7 +61,9 @@ class DownloaderThread(QThread):
         self.download_list_widget.addItem(self.list_item)
 
         entries = info.get('entries') or []
-        for entry in entries:
+        for index, entry in enumerate(entries):
+            if not entry or (self.selected_indices is not None and index not in self.selected_indices):
+                continue
             video_url = entry.get('url') or entry.get('webpage_url')
             video_title = entry.get('title', 'Untitled')
             if not video_url:
@@ -102,6 +105,7 @@ class DownloaderThread(QThread):
 
 class QualityFetchThread(QThread):
     qualities_ready = pyqtSignal(list, str)
+    playlist_ready = pyqtSignal(list, str)
 
     def __init__(self, url):
         super().__init__()
@@ -117,6 +121,12 @@ class QualityFetchThread(QThread):
                 key=lambda r: int(r[:-1]),
             )
             self.qualities_ready.emit(resolutions, title)
+            videos = [
+                (index, entry.get('title', 'Untitled'))
+                for index, entry in enumerate(info.get('entries') or [])
+                if entry
+            ]
+            self.playlist_ready.emit(videos, self.url)
         except Exception as e:
             print(f"Error fetching qualities: {e}")
 
@@ -144,6 +154,14 @@ class YoutubePlaylist(QWidget):
         self.link_entry.textChanged.connect(self.get_quality)
         self.link_entry.setPlaceholderText("Enter YouTube Playlist Link: ")
         self.link_layout.addWidget(self.link_entry)
+
+        self.video_selection_group = QGroupBox("Select videos to download")
+        self.video_selection_list = ListWidget()
+        self.video_selection_list.setMaximumHeight(150)
+        video_selection_layout = QVBoxLayout(self.video_selection_group)
+        video_selection_layout.addWidget(self.video_selection_list)
+        self.video_selection_group.hide()
+        self.main_layout.addWidget(self.video_selection_group)
 
         self.main_layout.addSpacerItem(spacer_item_small)
 
@@ -213,9 +231,14 @@ class YoutubePlaylist(QWidget):
     def get_quality(self):
         url = self.link_entry.text().strip()
         if not url.startswith(('http://', 'https://')):
+            self.video_selection_list.clear()
+            self.video_selection_group.hide()
             return
+        self.video_selection_list.clear()
+        self.video_selection_group.hide()
         self._quality_thread = QualityFetchThread(url)
         self._quality_thread.qualities_ready.connect(self._on_qualities_ready)
+        self._quality_thread.playlist_ready.connect(self._on_playlist_ready)
         self._quality_thread.start()
 
     def _on_qualities_ready(self, resolutions, title):
@@ -226,8 +249,33 @@ class YoutubePlaylist(QWidget):
         if "360p" in resolutions:
             self.quality_menu.setCurrentText("360p")
 
+    def _on_playlist_ready(self, videos, url):
+        if url != self.link_entry.text().strip():
+            return
+
+        self.video_selection_list.clear()
+        for index, title in videos:
+            item = QListWidgetItem(title)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked)
+            item.setData(Qt.ItemDataRole.UserRole, index)
+            self.video_selection_list.addItem(item)
+
+        self.video_selection_group.setVisible(bool(videos))
+
     def download(self):
         link = self.link_entry.text()
+        selected_indices = None
+        if not self.video_selection_group.isHidden():
+            selected_indices = {
+                self.video_selection_list.item(row).data(Qt.ItemDataRole.UserRole)
+                for row in range(self.video_selection_list.count())
+                if self.video_selection_list.item(row).checkState() == Qt.CheckState.Checked
+            }
+            if not selected_indices:
+                QMessageBox.warning(self, "No videos selected", "Select at least one video to download.")
+                return
+
         quality = self.quality_menu.currentText()
         mp3_only = ""
         if self.audio_only_checkbox.isChecked():
@@ -253,7 +301,8 @@ class YoutubePlaylist(QWidget):
             progress_text=self.download_list_text,
             mp3_only=mp3_only,
             audio_format=audio_format,
-            filename=filename_without_extension
+            filename=filename_without_extension,
+            selected_indices=selected_indices
         )
         self.downloader_thread.download_finished.connect(self.show_download_finished_message)
         self.downloader_thread.start()
