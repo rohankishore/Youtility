@@ -344,3 +344,10 @@ class YoutubeVideo(QWidget):
 
     def update_progress_bar(self, percent):
         self.progress_bar.setValue(percent)
+
+    def _on_download_error(self, error_msg):
+        self.loading_label.setText("Download Failed")
+        w = MessageBox('Download Error', error_msg, self)
+        w.yesButton.setText('OK')
+        w.cancelButton.hide()
+        w.exec()
