@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import QWidget, QVBoxLayout, QGroupBox, QComboBox, QFileDia
     QSpacerItem, QLabel, QListWidgetItem, QMessageBox
 from qfluentwidgets import (LineEdit,
                             CheckBox, ListWidget, TextEdit, PushButton, PrimaryPushButton, ComboBox)
+from sponsorblock import DEFAULT_CATEGORIES, sponsorblock_postprocessors
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -19,14 +20,17 @@ with open(os.path.join(BASE_DIR, "resources", "misc", "config.json"), "r") as th
     _themes = json.load(themes_file)
 
 progressive = _themes["progressive"]
+sb_mode = _themes.get("sb_mode", "off")
+sb_categories = _themes.get("sb_categories", DEFAULT_CATEGORIES)
 
 
 class DownloaderThread(QThread):
     download_finished = pyqtSignal()
+    download_error = pyqtSignal(str)
 
     def __init__(self, link, quality, dwnld_list_widget, quality_menu,
                  loading_label, main_window, save_path, progress_text, mp3_only, filename, audio_format, folder_path=None,
-                 copy_thumbnail_link=None, selected_indices=None):
+                 copy_thumbnail_link=None, selected_indices=None, sb_mode="off", sb_categories=None):
         super().__init__()
         self.link = link
         self.quality = quality
@@ -42,6 +46,8 @@ class DownloaderThread(QThread):
         self.audio_format = audio_format
         self.filename = filename
         self.selected_indices = selected_indices
+        self.sb_mode = sb_mode
+        self.sb_categories = DEFAULT_CATEGORIES if sb_categories is None else sb_categories
 
     def run(self):
         def get_gif():
@@ -54,8 +60,12 @@ class DownloaderThread(QThread):
         self.loading_movie = QMovie(get_gif())
         self.loading_label.setMovie(self.loading_movie)
 
-        with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'extract_flat': True}) as ydl:
-            info = ydl.extract_info(self.link, download=False)
+        try:
+            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'extract_flat': True}) as ydl:
+                info = ydl.extract_info(self.link, download=False)
+        except Exception as e:
+            self.download_error.emit(str(e))
+            return
         title = info.get('title', 'Untitled')
         self.list_item = QListWidgetItem("Downloading: " + title)
         self.download_list_widget.addItem(self.list_item)
@@ -83,9 +93,6 @@ class DownloaderThread(QThread):
                     yt_opts['format'] = f'bestvideo[height<={height}]+bestaudio/best[height<={height}]/best'
                 else:
                     yt_opts['format'] = 'best'
-                with yt_dlp.YoutubeDL(yt_opts) as ydl:
-                    ydl.download([video_url])
-                self.progress_textbox.append(f'Downloaded: {video_title}')
             else:
                 self.progress_textbox.append(f'Downloading: {video_title} -audio with URL: {video_url}')
                 self.progress_textbox.append("\n")
@@ -95,9 +102,22 @@ class DownloaderThread(QThread):
                     'key': 'FFmpegExtractAudio',
                     'preferredcodec': codec,
                 }]
+
+            sponsorblock_pps = sponsorblock_postprocessors(self.sb_mode, self.sb_categories)
+            if sponsorblock_pps:
+                yt_opts.setdefault('postprocessors', []).extend(sponsorblock_pps)
+
+            try:
                 with yt_dlp.YoutubeDL(yt_opts) as ydl:
-                    ydl.download([video_url])
-                self.progress_textbox.append(f'Downloaded: {video_title}')
+                    return_code = ydl.download([video_url])
+                    if return_code:
+                        raise DownloadError(f"yt-dlp failed with exit code {return_code}")
+            except Exception as e:
+                self.list_item.setText(title + f" - Failed: {e}")
+                self.download_error.emit(str(e))
+                return
+
+            self.progress_textbox.append(f'Downloaded: {video_title}')
 
         self.download_finished.emit()
         self.list_item.setText((title + " - Downloaded"))
@@ -302,10 +322,17 @@ class YoutubePlaylist(QWidget):
             mp3_only=mp3_only,
             audio_format=audio_format,
             filename=filename_without_extension,
-            selected_indices=selected_indices
+            selected_indices=selected_indices,
+            sb_mode=sb_mode,
+            sb_categories=sb_categories
         )
         self.downloader_thread.download_finished.connect(self.show_download_finished_message)
+        self.downloader_thread.download_error.connect(self._on_download_error)
         self.downloader_thread.start()
 
     def show_download_finished_message(self):
         self.loading_label.hide()
+
+    def _on_download_error(self, error_msg):
+        self.loading_label.setText("Download Failed")
+        QMessageBox.warning(self, "Download Error", error_msg)
