@@ -2,7 +2,7 @@
 
 ![Group 3 (1)](https://github.com/rohankishore/Youtility/assets/109947257/8ec73f10-0bed-4dbc-8201-269db2adaddc)
 
-YouTube video and playlist downloader made with PyQt6 and PyTube. [Download Now](https://github.com/rohankishore/Youtility/releases)
+YouTube video and playlist downloader made with PyQt6 and YT-DLP (Migrated from PyTube). [Download Now](https://github.com/rohankishore/Youtility/releases)
 
 </div>
 
@@ -34,15 +34,9 @@ If you've tried downloading YouTube videos online, you're familiar with the abov
 
 ## 🧩 How does it look?  
 
-![image](https://github.com/rohankishore/Youtility/assets/109947257/fe950733-4229-4073-99fa-651381528032)
+<img width="1317" height="813" alt="image" src="https://github.com/user-attachments/assets/e30dc074-b30c-446c-a2e5-c3f9061146fe" />
 
-![image](https://github.com/rohankishore/Youtility/assets/109947257/ff56eb68-1a03-4b82-b022-04afcf4caa8d)
-
-![image](https://github.com/rohankishore/Youtility/assets/109947257/714e0b83-8064-49f2-92b7-728dd65623b2)
-
-![image](https://github.com/rohankishore/Youtility/assets/109947257/87fb1b0d-f99d-4925-914a-9777a0bd04de)
-
-![image](https://github.com/rohankishore/Youtility/assets/109947257/46fcabfd-03c5-4f88-8c81-63bb9f112890)
+<img width="1415" height="887" alt="image" src="https://github.com/user-attachments/assets/c92ab647-0b8b-4dc1-a723-445e2470491a" />
 
 
 <br>
@@ -68,13 +62,17 @@ pip install -r requirements.txt
 
 ## 🤝 Show Support  
 
-Hey! First of all, thank you for considering supporting me. You can support me by Buying me a Coffee via Ko-Fi. You can either [Click Here](https://ko-fi.com/rohankishore) or click the button "Buy Me A Coffee" on top of this page or via the GitHub Sponsor button. Thanks a lot :)
+Hey! First of all, thank you for considering supporting me. You can support me by Buying me a Coffee via Ko-Fi. You can either [Click Here](https://ko-fi.com/rohankishore) or click the button "Buy Me A Coffee" on top of this page or via the GitHub Sponsor button. 
+
+You can just star this repo and follow my account if you're not in the mood for an financial contribution.
+
+Thanks a lot :)
 
 <br>
 
 ## 💖 Credits
 
-This project was made possible just because of [PyTube](https://github.com/pytube/pytube) and [zhiyiYo](https://github.com/zhiyiYo)'s [PyQt-Fluent-Widgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets).
+This project was made possible just because of YT-DLP and [zhiyiYo](https://github.com/zhiyiYo)'s [PyQt-Fluent-Widgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets).
 
 <br>
 
