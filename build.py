@@ -4,5 +4,7 @@ PyInstaller.__main__.run([
     'youtility/main.py',
     '--onedir',
     '--windowed',
-    '--icon=icon.ico'
+    '--icon=icon.ico',
+    '--collect-all=qfluentwidgets',
+    '--collect-all=yt_dlp',
 ])
