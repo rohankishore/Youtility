@@ -197,9 +197,9 @@ class Window(FramelessWindow):
 
 
 if __name__ == '__main__':
-    app = QApplication(sys.argv)
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    app = QApplication(sys.argv)
 
     #qdarktheme.enable_hi_dpi()
     w = Window()
