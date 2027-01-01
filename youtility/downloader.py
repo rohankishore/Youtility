@@ -60,7 +60,6 @@ class DownloaderThread(QThread):
             'quiet': True,
             'no_warnings': True,
             'noplaylist': True,
-            'extractor_args': {'youtube': {'player_client': ['android', 'web']}},
             'progress_hooks': [self._progress_hook],
         }
 
@@ -346,8 +345,10 @@ class YoutubeVideo(QWidget):
         self.progress_bar.setValue(percent)
 
     def _on_download_error(self, error_msg):
+        import re
+        clean_msg = re.sub(r'\x1b\[[0-9;]*m', '', error_msg)
         self.loading_label.setText("Download Failed")
-        w = MessageBox('Download Error', error_msg, self)
+        w = MessageBox('Download Error', clean_msg, self)
         w.yesButton.setText('OK')
         w.cancelButton.hide()
         w.exec()
